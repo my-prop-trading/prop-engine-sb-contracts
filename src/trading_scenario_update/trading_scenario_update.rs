@@ -68,4 +68,6 @@ pub enum TradingScenarioFailReason {
     ExposureLossBreach = 7,
     MarginRule = 8,
     MarginRulePerIdea = 9,
+    /// PROP25-2960: an Instant Funding account traded in a news window.
+    NewsTrading = 10,
 }
