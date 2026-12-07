@@ -1,6 +1,6 @@
 [package]
 name = "prop-engine-sb-contracts"
-version = "0.9.44"
+version = "0.9.45"
 edition = "2021"
 
 [features]
@@ -68,7 +68,8 @@ all = [
     "certificate-created",
     "trading-account-rule-event",
     "rpt-violation",
-    "client-access-event"
+    "client-access-event",
+    "restart-offer"
 ]
 
 account-registration = []
@@ -133,6 +134,7 @@ certificate-created = []
 trading-account-rule-event = []
 rpt-violation = []
 client-access-event = []
+restart-offer = []
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

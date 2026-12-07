@@ -345,3 +345,9 @@ mod client_access_event;
 
 #[cfg(feature = "client-access-event")]
 pub use client_access_event::*;
+
+#[cfg(feature = "restart-offer")]
+mod restart_offer;
+
+#[cfg(feature = "restart-offer")]
+pub use restart_offer::*;
