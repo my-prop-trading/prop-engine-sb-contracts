@@ -62,7 +62,9 @@ pub struct TraderAccountStatusUpdateBodySbModel {
     /// PROP25-2894: what kind of completion a StageCompleted is. Normal (0): everything that
     /// follows a StageCompleted today follows it. Any other value is a special completion that
     /// must not get those reactions unless a consumer handles it explicitly. Meaningless for other
-    /// statuses. Check it with `is_normal_stage_completion`, not with the enum getter.
+    /// statuses. Read it with `is_normal_stage_completion` or `stage_completion_kind_checked`,
+    /// never with the generated getter `stage_completion_kind()`, which reads an unknown kind as
+    /// Normal.
     #[prost(enumeration = "StageCompletionKind", tag = "16")]
     pub stage_completion_kind: i32,
 }
@@ -77,6 +79,12 @@ impl TraderAccountStatusUpdateBodySbModel {
     pub fn is_normal_stage_completion(&self) -> bool {
         self.status == TraderAccountStatus::StageCompleted as i32
             && self.stage_completion_kind == StageCompletionKind::Normal as i32
+    }
+
+    /// The completion kind, or None for a kind this build does not know. Use it to match on kinds:
+    /// the None arm is where a kind added later lands, instead of being read as Normal.
+    pub fn stage_completion_kind_checked(&self) -> Option<StageCompletionKind> {
+        StageCompletionKind::try_from(self.stage_completion_kind).ok()
     }
 }
 
@@ -195,6 +203,26 @@ mod tests {
         ] {
             assert!(!event(status, StageCompletionKind::Normal as i32).is_normal_stage_completion());
         }
+    }
+
+    #[test]
+    fn checked_kind_is_none_for_a_kind_unknown_to_this_build() {
+        let unknown = event(TraderAccountStatus::StageCompleted, 99);
+        let trial = event(
+            TraderAccountStatus::StageCompleted,
+            StageCompletionKind::TrialPass as i32,
+        );
+        let normal = event(TraderAccountStatus::StageCompleted, 0);
+
+        assert_eq!(unknown.stage_completion_kind_checked(), None);
+        assert_eq!(
+            trial.stage_completion_kind_checked(),
+            Some(StageCompletionKind::TrialPass)
+        );
+        assert_eq!(
+            normal.stage_completion_kind_checked(),
+            Some(StageCompletionKind::Normal)
+        );
     }
 
     #[test]
