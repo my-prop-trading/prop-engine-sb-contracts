@@ -40,6 +40,8 @@ pub struct TraderAccountStatusUpdateBodySbModel {
     #[prost(int64, tag = "10")]
     pub e_tag: i64,
 
+    // Tag 11 is retired (TraderAccountType account_type, removed 2024-04): do not reuse it.
+
     #[prost(enumeration="TraderPackagePhaseType", tag = "12")]
     pub phase_type: i32,
 
@@ -50,11 +52,51 @@ pub struct TraderAccountStatusUpdateBodySbModel {
     #[prost(int64, tag = "14")]
     pub event_time: i64,
 
-    /// PROP25-2751: a TrialPass account closed as passed (status Disabled). Carried here because the
-    /// event is published before the account row is saved, so a lookup may still read the old row.
-    /// False everywhere else, including every other path that disables an account.
+    /// PROP25-2751: a TrialPass account closed as passed. Status StageCompleted since PROP25-2894,
+    /// Disabled before it (events from before that release). Carried here because the event is
+    /// published before the account row is saved, so a lookup may still read the old row.
+    /// False everywhere else, including every other path that closes an account.
     #[prost(bool, tag = "15")]
     pub trial_passed: bool,
+
+    /// PROP25-2894: what kind of completion a StageCompleted is. Normal (0): everything that
+    /// follows a StageCompleted today follows it. Any other value is a special completion that
+    /// must not get those reactions unless a consumer handles it explicitly. Meaningless for other
+    /// statuses. Check it with `is_normal_stage_completion`, not with the enum getter.
+    #[prost(enumeration = "StageCompletionKind", tag = "16")]
+    pub stage_completion_kind: i32,
+}
+
+impl TraderAccountStatusUpdateBodySbModel {
+    /// A StageCompleted that gets every reaction a StageCompleted gets today: next phase, KYC,
+    /// certificate, "phase passed" email and notification.
+    ///
+    /// Compares the raw value on purpose: prost's getter turns a value this build does not know
+    /// into the default variant (Normal), so a kind added later would pass for a normal completion
+    /// in every consumer built before it. The raw comparison treats it as special instead.
+    pub fn is_normal_stage_completion(&self) -> bool {
+        self.status == TraderAccountStatus::StageCompleted as i32
+            && self.stage_completion_kind == StageCompletionKind::Normal as i32
+    }
+}
+
+/// PROP25-2894: kinds of StageCompleted, see `stage_completion_kind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum StageCompletionKind {
+    /// Completion as it has always been handled.
+    Normal = 0,
+    /// A passed TrialPass account: closed, no next phase, no reactions of a passed phase.
+    TrialPass = 1,
+}
+
+impl StageCompletionKind {
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            StageCompletionKind::Normal => "Normal",
+            StageCompletionKind::TrialPass => "TrialPass",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -96,5 +138,92 @@ impl TraderPackagePhaseType {
             TraderPackagePhaseType::Phase3 => "Phase3",
             TraderPackagePhaseType::InstantFunding => "InstantFunding",
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::prost::Message;
+
+    fn event(
+        status: TraderAccountStatus,
+        stage_completion_kind: i32,
+    ) -> TraderAccountStatusUpdateBodySbModel {
+        TraderAccountStatusUpdateBodySbModel {
+            status: status as i32,
+            stage_completion_kind,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn stage_completed_with_normal_kind_is_normal_completion() {
+        let evt = event(
+            TraderAccountStatus::StageCompleted,
+            StageCompletionKind::Normal as i32,
+        );
+
+        assert!(evt.is_normal_stage_completion());
+    }
+
+    #[test]
+    fn trial_pass_is_not_normal_completion() {
+        let evt = event(
+            TraderAccountStatus::StageCompleted,
+            StageCompletionKind::TrialPass as i32,
+        );
+
+        assert!(!evt.is_normal_stage_completion());
+    }
+
+    #[test]
+    fn kind_unknown_to_this_build_is_not_normal_completion() {
+        let evt = event(TraderAccountStatus::StageCompleted, 99);
+
+        // The getter falls back to Normal for a value it does not know; the check must not.
+        assert_eq!(evt.stage_completion_kind(), StageCompletionKind::Normal);
+        assert!(!evt.is_normal_stage_completion());
+    }
+
+    #[test]
+    fn other_statuses_are_not_normal_completion() {
+        for status in [
+            TraderAccountStatus::New,
+            TraderAccountStatus::Active,
+            TraderAccountStatus::Disabled,
+            TraderAccountStatus::Blocked,
+        ] {
+            assert!(!event(status, StageCompletionKind::Normal as i32).is_normal_stage_completion());
+        }
+    }
+
+    #[test]
+    fn event_without_the_field_decodes_as_normal() {
+        // A publisher built before PROP25-2894 never writes tag 16.
+        let old = event(TraderAccountStatus::StageCompleted, 0);
+        let bytes = old.encode_to_vec();
+
+        let decoded = TraderAccountStatusUpdateBodySbModel::decode(bytes.as_slice()).unwrap();
+
+        assert_eq!(decoded.stage_completion_kind, 0);
+        assert!(decoded.is_normal_stage_completion());
+    }
+
+    #[test]
+    fn kind_round_trips_through_protobuf() {
+        let mut evt = event(
+            TraderAccountStatus::StageCompleted,
+            StageCompletionKind::TrialPass as i32,
+        );
+        evt.trial_passed = true;
+
+        let decoded =
+            TraderAccountStatusUpdateBodySbModel::decode(evt.encode_to_vec().as_slice()).unwrap();
+
+        assert_eq!(decoded, evt);
+        assert_eq!(
+            decoded.stage_completion_kind(),
+            StageCompletionKind::TrialPass
+        );
     }
 }
