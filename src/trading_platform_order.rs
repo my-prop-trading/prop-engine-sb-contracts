@@ -1,6 +1,6 @@
 service_sdk::macros::use_my_sb_entity_protobuf_model!();
 
-/// Kind of a trade request sent to a trading platform, normalised across platforms.
+/// Kind of a trade request on a trading platform, normalised across platforms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum TradingPlatformOrderKind {
@@ -15,6 +15,24 @@ pub enum TradingPlatformOrderKind {
     Modify = 4,
     /// Pending order removed.
     Cancel = 5,
+    /// Pending order the platform triggered.
+    PendingFill = 6,
+    /// Position the platform closed at its stop loss.
+    StopLoss = 7,
+    /// Position the platform closed at its take profit.
+    TakeProfit = 8,
+}
+
+/// What the platform did with a trade request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TradingPlatformOrderOutcome {
+    /// Accepted; also the reading of records published before the field existed.
+    Confirmed = 0,
+    /// Refused when sent.
+    Rejected = 1,
+    /// Accepted earlier, then not carried out when the platform tried to execute it.
+    Failed = 2,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
@@ -25,9 +43,9 @@ pub enum TradingPlatformOrderSide {
     Sell = 2,
 }
 
-/// One trade request a client sent from a terminal to a trading platform account.
-/// Requests the platform executes on its own (stop loss, take profit, stop out, a triggered
-/// pending order) are not published. Delivery is at-least-once: consumers dedupe by `id`.
+/// One trade request on a trading platform account: sent by a client from a terminal, or
+/// executed by the platform on its own (`PendingFill`, `StopLoss`, `TakeProfit`).
+/// Delivery is at-least-once: consumers dedupe by `id`.
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[my_sb_entity_protobuf_model(topic_id = "trading-platform-order")]
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -46,7 +64,7 @@ pub struct TradingPlatformOrderSbModel {
     #[prost(int64, tag = "4")]
     pub occurred_at: i64,
 
-    /// IP the request was sent from.
+    /// IP the request was sent from; empty for a request the platform executes on its own.
     #[prost(string, tag = "5")]
     pub ip: String,
 
@@ -74,4 +92,11 @@ pub struct TradingPlatformOrderSbModel {
     /// The platform record as received, kept for review and re-parsing.
     #[prost(string, tag = "12")]
     pub source_text: String,
+
+    #[prost(enumeration = "TradingPlatformOrderOutcome", tag = "13")]
+    pub outcome: i32,
+
+    /// Why the platform refused or failed the request, as it words it; empty when confirmed.
+    #[prost(string, tag = "14")]
+    pub reason: String,
 }
