@@ -24,6 +24,11 @@ pub struct ProviderOrderWebhook {
     /// Why the order was declined or charged back.
     #[prost(string, optional, tag = "7")]
     pub reason: Option<String>,
+    /// Seller-side price the order was charged for: `price_id` of its order metadata.
+    #[prost(string, optional, tag = "8")]
+    pub price_id: Option<String>,
+    #[prost(string, optional, tag = "9")]
+    pub customer_email: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
