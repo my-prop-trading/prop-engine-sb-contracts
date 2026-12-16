@@ -38,6 +38,10 @@ pub struct PaymentSubscriptionWebhook {
     /// does not expose it (e.g. Billerix subscription webhooks carry no payment method).
     #[prost(string, optional, tag = "12")]
     pub payment_method: Option<String>,
+    /// Seller-side price the subscription was sold at: `price_id` of its order metadata.
+    /// None when the provider did not report it yet or the seller sets none.
+    #[prost(string, optional, tag = "13")]
+    pub price_id: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
