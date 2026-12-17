@@ -351,3 +351,9 @@ mod restart_offer;
 
 #[cfg(feature = "restart-offer")]
 pub use restart_offer::*;
+
+#[cfg(feature = "client-email-verified")]
+mod client_email_verified;
+
+#[cfg(feature = "client-email-verified")]
+pub use client_email_verified::*;
